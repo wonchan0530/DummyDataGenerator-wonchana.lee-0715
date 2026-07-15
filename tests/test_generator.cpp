@@ -14,45 +14,47 @@ ddg::Config makeConfig(int count, unsigned seed) {
 
     ddg::FieldSpec intField;
     intField.name = "n";
-    intField.type = "int";
+    intField.type = ddg::FieldType::Int;
     intField.min = 5;
     intField.max = 10;
     config.fields.push_back(intField);
 
     ddg::FieldSpec floatField;
     floatField.name = "f";
-    floatField.type = "float";
+    floatField.type = ddg::FieldType::Float;
     floatField.min = 0.0;
     floatField.max = 1.0;
     config.fields.push_back(floatField);
 
     ddg::FieldSpec stringField;
     stringField.name = "s";
-    stringField.type = "string";
+    stringField.type = ddg::FieldType::String;
     stringField.length = 6;
     config.fields.push_back(stringField);
 
     ddg::FieldSpec enumField;
     enumField.name = "e";
-    enumField.type = "enum";
+    enumField.type = ddg::FieldType::Enum;
     enumField.values = {"x", "y", "z"};
     config.fields.push_back(enumField);
 
     ddg::FieldSpec dateField;
     dateField.name = "d";
-    dateField.type = "date";
+    dateField.type = ddg::FieldType::Date;
     dateField.minDate = "2020-01-01";
     dateField.maxDate = "2020-01-31";
+    dateField.minDateDays = ddg::parseIsoDate(dateField.minDate);
+    dateField.maxDateDays = ddg::parseIsoDate(dateField.maxDate);
     config.fields.push_back(dateField);
 
     ddg::FieldSpec nestedString;
     nestedString.name = "street";
-    nestedString.type = "string";
+    nestedString.type = ddg::FieldType::String;
     nestedString.length = 4;
 
     ddg::FieldSpec objectField;
     objectField.name = "addr";
-    objectField.type = "object";
+    objectField.type = ddg::FieldType::Object;
     objectField.fields = {nestedString};
     config.fields.push_back(objectField);
 

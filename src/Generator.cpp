@@ -24,36 +24,36 @@ std::string DataGenerator::randomString(int length) {
 }
 
 nlohmann::json DataGenerator::generateField(const FieldSpec& spec) {
-    if (spec.type == "int") {
-        std::uniform_int_distribution<long long> dist(
-            static_cast<long long>(spec.min), static_cast<long long>(spec.max));
-        return dist(rng_);
+    switch (spec.type) {
+        case FieldType::Int: {
+            std::uniform_int_distribution<long long> dist(
+                static_cast<long long>(spec.min), static_cast<long long>(spec.max));
+            return dist(rng_);
+        }
+        case FieldType::Float: {
+            std::uniform_real_distribution<double> dist(spec.min, spec.max);
+            return dist(rng_);
+        }
+        case FieldType::Bool: {
+            std::bernoulli_distribution dist(0.5);
+            return dist(rng_);
+        }
+        case FieldType::String:
+            return randomString(spec.length);
+        case FieldType::Enum: {
+            std::uniform_int_distribution<std::size_t> dist(0, spec.values.size() - 1);
+            return spec.values[dist(rng_)];
+        }
+        case FieldType::Date: {
+            // minDateDays/maxDateDays are parsed once by Config::loadFromFile
+            // rather than re-parsing minDate/maxDate on every record here.
+            std::uniform_int_distribution<int64_t> dist(spec.minDateDays, spec.maxDateDays);
+            return formatIsoDate(dist(rng_));
+        }
+        case FieldType::Object:
+            return generateRecord(spec.fields);
     }
-    if (spec.type == "float") {
-        std::uniform_real_distribution<double> dist(spec.min, spec.max);
-        return dist(rng_);
-    }
-    if (spec.type == "bool") {
-        std::bernoulli_distribution dist(0.5);
-        return dist(rng_);
-    }
-    if (spec.type == "string") {
-        return randomString(spec.length);
-    }
-    if (spec.type == "enum") {
-        std::uniform_int_distribution<std::size_t> dist(0, spec.values.size() - 1);
-        return spec.values[dist(rng_)];
-    }
-    if (spec.type == "date") {
-        const int64_t minDays = parseIsoDate(spec.minDate);
-        const int64_t maxDays = parseIsoDate(spec.maxDate);
-        std::uniform_int_distribution<int64_t> dist(minDays, maxDays);
-        return formatIsoDate(dist(rng_));
-    }
-    if (spec.type == "object") {
-        return generateRecord(spec.fields);
-    }
-    throw std::runtime_error("unknown field type: " + spec.type);
+    throw std::runtime_error("unreachable: unknown FieldType");
 }
 
 nlohmann::json DataGenerator::generateRecord(const std::vector<FieldSpec>& fields) {

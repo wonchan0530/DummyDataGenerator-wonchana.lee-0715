@@ -33,24 +33,21 @@ int main(int argc, char** argv) {
     std::string binaryPath = argv[1];
 
     std::filesystem::path tmpDir = std::filesystem::temp_directory_path();
-    std::filesystem::path configPath = tmpDir / "ddg_test_e2e_config.json";
     std::filesystem::path outputPath = tmpDir / "ddg_test_e2e_output.json";
 
-    {
-        std::ofstream configOut(configPath);
-        configOut << R"({
-            "output": ")" << outputPath.generic_string() << R"(",
+    std::string configPath = ddg::test::writeTempFile(R"({
+            "output": ")" + outputPath.generic_string() + R"(",
             "count": 7,
             "seed": 123,
             "fields": [
                 { "name": "id", "type": "int", "min": 1, "max": 1000 },
                 { "name": "name", "type": "string", "length": 5 }
             ]
-        })";
-    }
+        })",
+        "ddg_test_e2e_config_");
 
     std::ostringstream cmd;
-    cmd << "\"" << binaryPath << "\" \"" << configPath.string() << "\"";
+    cmd << "\"" << binaryPath << "\" \"" << configPath << "\"";
     int exitCode = runCommand(cmd.str());
     CHECK(exitCode == 0, "binary should exit 0 for a valid config");
 

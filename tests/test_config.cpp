@@ -1,5 +1,3 @@
-#include <filesystem>
-#include <fstream>
 #include <string>
 
 #include "Config.hpp"
@@ -8,13 +6,7 @@
 namespace {
 
 std::string writeTempConfig(const std::string& content) {
-    static int counter = 0;
-    std::filesystem::path path =
-        std::filesystem::temp_directory_path() / ("ddg_test_config_" + std::to_string(counter++) + ".json");
-    std::ofstream out(path);
-    out << content;
-    out.close();
-    return path.string();
+    return ddg::test::writeTempFile(content, "ddg_test_config_");
 }
 
 }  // namespace

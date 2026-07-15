@@ -16,7 +16,8 @@ public:
     nlohmann::json generateDataset(const Config& config);
 
 private:
-    // spec.type is one of ddg::kSupportedFieldTypes (validated by Config::loadFromFile).
+    // Exhaustively switches over ddg::FieldType; adding a case here should
+    // come with a matching entry in ddg::kFieldTypesByName (Config.hpp).
     nlohmann::json generateField(const FieldSpec& spec);
     std::string randomString(int length);
 

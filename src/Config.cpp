@@ -12,6 +12,23 @@ namespace ddg {
 
 namespace {
 
+// Shared by loadFromFile (config) and verifyDataset (generated output): open
+// a file and parse it as JSON, wrapping both failure modes in one message.
+nlohmann::json readJsonFile(const std::string& path, const std::string& notFoundMessage) {
+    std::ifstream in(path);
+    if (!in.is_open()) {
+        throw std::runtime_error(notFoundMessage + path);
+    }
+
+    nlohmann::json j;
+    try {
+        in >> j;
+    } catch (const nlohmann::json::parse_error& e) {
+        throw std::runtime_error(std::string("invalid JSON in ") + path + ": " + e.what());
+    }
+    return j;
+}
+
 std::string fieldLabel(const std::string& parentLabel, std::size_t index, const std::string& name) {
     std::ostringstream oss;
     if (!parentLabel.empty()) oss << parentLabel << ".";
@@ -29,54 +46,55 @@ FieldSpec parseField(const nlohmann::json& f, std::size_t index, const std::stri
 
     FieldSpec spec;
     if (f.contains("name")) spec.name = f.at("name").get<std::string>();
-    if (f.contains("type")) spec.type = f.at("type").get<std::string>();
+    const std::string rawType = f.contains("type") ? f.at("type").get<std::string>() : std::string();
 
     if (spec.name.empty()) {
         throw std::runtime_error(fieldLabel(parentLabel, index, spec.name) + ": 'name' is required and must not be empty");
     }
-    if (spec.type.empty()) {
+    if (rawType.empty()) {
         throw std::runtime_error(fieldLabel(parentLabel, index, spec.name) + ": 'type' is required and must not be empty");
     }
-    if (!isSupportedFieldType(spec.type)) {
-        throw std::runtime_error(fieldLabel(parentLabel, index, spec.name) + ": unsupported type '" + spec.type + "'");
+    const auto maybeType = parseFieldType(rawType);
+    if (!maybeType) {
+        throw std::runtime_error(fieldLabel(parentLabel, index, spec.name) + ": unsupported type '" + rawType + "'");
     }
+    spec.type = *maybeType;
 
-    if (f.contains("min")) spec.min = f.at("min").get<double>();
-    if (f.contains("max")) spec.max = f.at("max").get<double>();
-    if (f.contains("length")) spec.length = f.at("length").get<int>();
-    if (f.contains("values")) spec.values = f.at("values").get<std::vector<std::string>>();
-    if (f.contains("minDate")) spec.minDate = f.at("minDate").get<std::string>();
-    if (f.contains("maxDate")) spec.maxDate = f.at("maxDate").get<std::string>();
+    spec.min = f.value("min", spec.min);
+    spec.max = f.value("max", spec.max);
+    spec.length = f.value("length", spec.length);
+    spec.values = f.value("values", spec.values);
+    spec.minDate = f.value("minDate", spec.minDate);
+    spec.maxDate = f.value("maxDate", spec.maxDate);
 
     const std::string label = fieldLabel(parentLabel, index, spec.name);
 
-    if ((spec.type == "int" || spec.type == "float") && spec.min > spec.max) {
+    if ((spec.type == FieldType::Int || spec.type == FieldType::Float) && spec.min > spec.max) {
         throw std::runtime_error(label + ": min must be <= max, got min=" +
                                   std::to_string(spec.min) + " max=" + std::to_string(spec.max));
     }
-    if (spec.type == "string" && spec.length < 0) {
+    if (spec.type == FieldType::String && spec.length < 0) {
         throw std::runtime_error(label + ": length must be >= 0, got " + std::to_string(spec.length));
     }
-    if (spec.type == "enum" && spec.values.empty()) {
+    if (spec.type == FieldType::Enum && spec.values.empty()) {
         throw std::runtime_error(label + ": 'values' must be a non-empty array for enum type");
     }
-    if (spec.type == "date") {
+    if (spec.type == FieldType::Date) {
         if (spec.minDate.empty() || spec.maxDate.empty()) {
             throw std::runtime_error(label + ": 'minDate' and 'maxDate' are required for date type");
         }
-        int64_t minDays = 0, maxDays = 0;
         try {
-            minDays = parseIsoDate(spec.minDate);
-            maxDays = parseIsoDate(spec.maxDate);
+            spec.minDateDays = parseIsoDate(spec.minDate);
+            spec.maxDateDays = parseIsoDate(spec.maxDate);
         } catch (const std::invalid_argument& e) {
             throw std::runtime_error(label + ": " + e.what());
         }
-        if (minDays > maxDays) {
+        if (spec.minDateDays > spec.maxDateDays) {
             throw std::runtime_error(label + ": minDate must be <= maxDate, got minDate=" +
                                       spec.minDate + " maxDate=" + spec.maxDate);
         }
     }
-    if (spec.type == "object") {
+    if (spec.type == FieldType::Object) {
         if (!f.contains("fields") || !f.at("fields").is_array() || f.at("fields").empty()) {
             throw std::runtime_error(label + ": 'fields' must be a non-empty array for object type");
         }
@@ -103,17 +121,7 @@ std::vector<FieldSpec> parseFieldArray(const nlohmann::json& fieldsJson, const s
 }  // namespace
 
 Config Config::loadFromFile(const std::string& path) {
-    std::ifstream in(path);
-    if (!in.is_open()) {
-        throw std::runtime_error("config file not found: " + path);
-    }
-
-    nlohmann::json j;
-    try {
-        in >> j;
-    } catch (const nlohmann::json::parse_error& e) {
-        throw std::runtime_error(std::string("invalid JSON in config file: ") + e.what());
-    }
+    nlohmann::json j = readJsonFile(path, "config file not found: ");
 
     if (!j.contains("output") || !j.contains("count") || !j.contains("fields")) {
         throw std::runtime_error("config must contain 'output', 'count', and 'fields'");
@@ -141,17 +149,7 @@ Config Config::loadFromFile(const std::string& path) {
 }
 
 void verifyDataset(const std::string& path, const Config& config) {
-    std::ifstream in(path);
-    if (!in.is_open()) {
-        throw std::runtime_error("failed to reopen generated dataset for verification: " + path);
-    }
-
-    nlohmann::json dataset;
-    try {
-        in >> dataset;
-    } catch (const nlohmann::json::parse_error& e) {
-        throw std::runtime_error(std::string("generated dataset is not valid JSON: ") + e.what());
-    }
+    nlohmann::json dataset = readJsonFile(path, "failed to reopen generated dataset for verification: ");
 
     if (!dataset.is_array()) {
         throw std::runtime_error("generated dataset must be a JSON array");
