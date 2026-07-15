@@ -2,6 +2,8 @@
 
 #include <stdexcept>
 
+#include "DateUtil.hpp"
+
 namespace ddg {
 
 DataGenerator::DataGenerator(unsigned seed) : rng_(seed) {}
@@ -37,6 +39,16 @@ nlohmann::json DataGenerator::generateField(const FieldSpec& spec) {
     }
     if (spec.type == "string") {
         return randomString(spec.length);
+    }
+    if (spec.type == "enum") {
+        std::uniform_int_distribution<std::size_t> dist(0, spec.values.size() - 1);
+        return spec.values[dist(rng_)];
+    }
+    if (spec.type == "date") {
+        const int64_t minDays = parseIsoDate(spec.minDate);
+        const int64_t maxDays = parseIsoDate(spec.maxDate);
+        std::uniform_int_distribution<int64_t> dist(minDays, maxDays);
+        return formatIsoDate(dist(rng_));
     }
     throw std::runtime_error("unknown field type: " + spec.type);
 }

@@ -20,8 +20,9 @@ There is no test suite yet (see "Not Yet Decided" below).
 
 ## Architecture
 
-- `src/Config.{hpp,cpp}` — parses a config JSON file into a `ddg::Config` (output path, record `count`, optional `seed`, and a list of `FieldSpec`s). Throws `std::runtime_error` on missing/invalid fields.
-- `src/Generator.{hpp,cpp}` — `ddg::DataGenerator` holds an `std::mt19937` RNG and turns a `FieldSpec` into a random JSON value, then assembles full records/datasets. Adding a new field type means adding a branch in `DataGenerator::generateField`.
+- `src/Config.{hpp,cpp}` — parses a config JSON file into a `ddg::Config` (output path, record `count`, optional `seed`, and a list of `FieldSpec`s). Validates as much as possible at load time (required keys, `count >= 0`, `type` in `kSupportedFieldTypes`, `min <= max`, `length >= 0`, enum `values` non-empty, date range validity) and throws `std::runtime_error` with the offending field index/name on failure.
+- `src/Generator.{hpp,cpp}` — `ddg::DataGenerator` holds an `std::mt19937` RNG and turns a `FieldSpec` into a random JSON value, then assembles full records/datasets. Adding a new field type means adding it to `kSupportedFieldTypes` (`Config.hpp`), validating it in `Config::parseField`, and adding a branch in `DataGenerator::generateField`.
+- `src/DateUtil.{hpp,cpp}` — civil-date <-> day-count conversion (Howard Hinnant's algorithm) used by both `Config` (validating `date` field ranges) and `Generator` (sampling a date within range), so date logic isn't duplicated.
 - `src/main.cpp` — CLI entry point: loads the config, seeds the generator (explicit `seed` from config, or `std::random_device` if absent), generates the dataset, creates the output directory if needed, and writes the JSON file.
 
 ### Config schema
@@ -35,15 +36,17 @@ There is no test suite yet (see "Not Yet Decided" below).
     { "name": "id", "type": "int", "min": 1, "max": 100000 },
     { "name": "username", "type": "string", "length": 8 },
     { "name": "score", "type": "float", "min": 0.0, "max": 100.0 },
-    { "name": "active", "type": "bool" }
+    { "name": "active", "type": "bool" },
+    { "name": "role", "type": "enum", "values": ["admin", "user", "guest"] },
+    { "name": "signupDate", "type": "date", "minDate": "2023-01-01", "maxDate": "2026-07-15" }
   ]
 }
 ```
 
-Supported `type` values: `int`, `float`, `bool`, `string` (random alphanumeric of `length`). `seed` is optional; omit it for a nondeterministic run.
+Supported `type` values: `int`, `float`, `bool`, `string` (random alphanumeric of `length`), `enum` (random pick from `values`), `date` (random ISO date between `minDate`/`maxDate`, inclusive). `seed` is optional; omit it for a nondeterministic run.
 
 ## Not Yet Decided
 
 - Testing framework and how to run a single test
 - Whether to vendor the JSON library instead of fetching it at configure time (for offline builds)
-- Additional field types (e.g. enum/choice, date, nested objects) as real use cases emerge
+- Nested object fields, and relationships between multiple schemas, as real use cases emerge

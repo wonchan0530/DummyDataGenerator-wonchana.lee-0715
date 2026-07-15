@@ -9,8 +9,8 @@ namespace ddg {
 
 // Single source of truth for supported field types, shared by Config
 // (validation) and Generator (value generation).
-inline constexpr std::array<std::string_view, 4> kSupportedFieldTypes = {
-    "int", "float", "bool", "string"};
+inline constexpr std::array<std::string_view, 6> kSupportedFieldTypes = {
+    "int", "float", "bool", "string", "enum", "date"};
 
 inline bool isSupportedFieldType(const std::string& type) {
     for (const auto& t : kSupportedFieldTypes) {
@@ -25,6 +25,10 @@ struct FieldSpec {
     double min = 0.0;
     double max = 100.0;
     int length = 10;    // used by "string" fields
+
+    std::vector<std::string> values;  // used by "enum" fields
+    std::string minDate;              // used by "date" fields, ISO YYYY-MM-DD
+    std::string maxDate;              // used by "date" fields, ISO YYYY-MM-DD
 };
 
 struct Config {

@@ -16,6 +16,7 @@ add_executable(dummy_data_generator
   src/main.cpp
   src/Config.cpp
   src/Generator.cpp
+  src/DateUtil.cpp
 )
 
 target_include_directories(dummy_data_generator PRIVATE src)

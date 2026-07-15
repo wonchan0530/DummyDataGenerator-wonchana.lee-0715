@@ -6,6 +6,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include "DateUtil.hpp"
+
 namespace ddg {
 
 namespace {
@@ -39,6 +41,9 @@ FieldSpec parseField(const nlohmann::json& f, std::size_t index) {
     if (f.contains("min")) spec.min = f.at("min").get<double>();
     if (f.contains("max")) spec.max = f.at("max").get<double>();
     if (f.contains("length")) spec.length = f.at("length").get<int>();
+    if (f.contains("values")) spec.values = f.at("values").get<std::vector<std::string>>();
+    if (f.contains("minDate")) spec.minDate = f.at("minDate").get<std::string>();
+    if (f.contains("maxDate")) spec.maxDate = f.at("maxDate").get<std::string>();
 
     if ((spec.type == "int" || spec.type == "float") && spec.min > spec.max) {
         throw std::runtime_error(fieldLabel(index, spec.name) + ": min must be <= max, got min=" +
@@ -47,6 +52,25 @@ FieldSpec parseField(const nlohmann::json& f, std::size_t index) {
     if (spec.type == "string" && spec.length < 0) {
         throw std::runtime_error(fieldLabel(index, spec.name) + ": length must be >= 0, got " +
                                   std::to_string(spec.length));
+    }
+    if (spec.type == "enum" && spec.values.empty()) {
+        throw std::runtime_error(fieldLabel(index, spec.name) + ": 'values' must be a non-empty array for enum type");
+    }
+    if (spec.type == "date") {
+        if (spec.minDate.empty() || spec.maxDate.empty()) {
+            throw std::runtime_error(fieldLabel(index, spec.name) + ": 'minDate' and 'maxDate' are required for date type");
+        }
+        int64_t minDays = 0, maxDays = 0;
+        try {
+            minDays = parseIsoDate(spec.minDate);
+            maxDays = parseIsoDate(spec.maxDate);
+        } catch (const std::invalid_argument& e) {
+            throw std::runtime_error(fieldLabel(index, spec.name) + ": " + e.what());
+        }
+        if (minDays > maxDays) {
+            throw std::runtime_error(fieldLabel(index, spec.name) + ": minDate must be <= maxDate, got minDate=" +
+                                      spec.minDate + " maxDate=" + spec.maxDate);
+        }
     }
 
     return spec;

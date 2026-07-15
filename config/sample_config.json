@@ -6,6 +6,8 @@
     { "name": "id", "type": "int", "min": 1, "max": 100000 },
     { "name": "username", "type": "string", "length": 8 },
     { "name": "score", "type": "float", "min": 0.0, "max": 100.0 },
-    { "name": "active", "type": "bool" }
+    { "name": "active", "type": "bool" },
+    { "name": "role", "type": "enum", "values": ["admin", "user", "guest"] },
+    { "name": "signupDate", "type": "date", "minDate": "2023-01-01", "maxDate": "2026-07-15" }
   ]
 }
