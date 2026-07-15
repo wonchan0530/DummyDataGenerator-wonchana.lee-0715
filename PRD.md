@@ -79,6 +79,6 @@
 | 4.4 CLI 단일 실행, 결과 요약 출력, `--help` | 구현됨 | `src/main.cpp` (Phase 1, 4) |
 | 4.5 오류 처리 (파일 없음/필수 항목 누락/미지원 타입 등, 종료 코드 구분) | 구현됨 | `src/Config.cpp`, `src/main.cpp` (Phase 1, 4) — `tests/test_config.cpp`, `tests/test_e2e.cpp`로 검증 |
 | 5. 비기능 요구사항 (DB 비의존, JSON 유지) | 구현됨 | 애초 설계상 DB 연결 코드 없음; JSON은 전 과정의 유일한 저장 형식 |
-| 5. 비기능 요구사항 (대량 생성 성능) | 미검증 | 실제 수만 건 규모 성능 측정은 아직 수행하지 않음 |
+| 5. 비기능 요구사항 (대량 생성 성능) | 미검증 | 소규모(20건) 실행은 확인; 수만 건 규모 성능 측정은 아직 수행하지 않음 |
 
-**데모 시나리오:** `config/sample_config.json`은 4.1~4.5에서 다루는 모든 타입(int/float/bool/string/enum/date/object)을 한 번에 포함한 예시이며, `cmake --build build && ./build/dummy_data_generator config/sample_config.json` 실행 시 `output/data.json`에 20건이 생성되고 재검증까지 통과하는 것이 기대 동작이다. **주의:** 이 문서를 작성한 개발 환경에는 cmake/C++ 컴파일러가 없어 위 실행 결과를 직접 확인하지 못했다 — 사용자 로컬 환경에서 최초 빌드 시 검증이 필요하다.
+**데모 시나리오 (검증 완료):** `config/sample_config.json`은 4.1~4.5에서 다루는 모든 타입(int/float/bool/string/enum/date/object)을 한 번에 포함한 예시이며, MSVC(Visual Studio 18 Community) + Ninja로 빌드 후 `./build/dummy_data_generator config/sample_config.json` 실행 시 `output/data.json`에 20건이 생성되고 재검증까지 통과함을 실제로 확인했다. `ctest --test-dir build` 3개 테스트(config/generator/e2e)도 모두 통과한다. 이 과정에서 `tests/test_e2e.cpp`의 Windows 전용 버그 2건(cmd.exe 따옴표 처리, 파일 핸들이 열린 채로 삭제 시도)을 발견해 수정했다 (커밋 `d7786cb`).

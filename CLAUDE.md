@@ -16,6 +16,8 @@ cmake --build build
 
 `nlohmann_json` is fetched automatically via CMake `FetchContent` (requires network access on first configure). Generated output is written wherever the config's `output` field points (default sample writes to `output/data.json`, which is gitignored).
 
+Verified working on Windows with MSVC (Visual Studio 18 Community) + Ninja: `cmake -S . -B build -G Ninja` from a VS Developer Command Prompt, then `cmake --build build`.
+
 Run `./build/dummy_data_generator --help` (or `-h`) for usage. Exit codes: `0` success, `1` bad CLI usage (wrong arg count/unknown flag), `2` config load/validation or generation/write/verify failure.
 
 ## Test
@@ -30,7 +32,9 @@ ctest --test-dir build -R config      # run a single test group by name
 
 - `tests/test_config.cpp` — `Config::loadFromFile` valid-parse and each validation-failure case.
 - `tests/test_generator.cpp` — seeded reproducibility and per-type value-range checks.
-- `tests/test_e2e.cpp` — runs the built `dummy_data_generator` binary end-to-end (via `$<TARGET_FILE:dummy_data_generator>`) against a temp config and checks exit codes and output JSON.
+- `tests/test_e2e.cpp` — runs the built `dummy_data_generator` binary end-to-end (via `$<TARGET_FILE:dummy_data_generator>`) against a temp config and checks exit codes and output JSON. On Windows this spawns the binary via `std::system`/`cmd.exe`, which requires an extra outer quote layer around multi-argument commands (see `runCommand` in that file) — a real quirk found only by actually running the test on Windows.
+
+All 3 tests pass (`ctest --test-dir build`) as of the last verified build.
 
 ## Architecture
 
