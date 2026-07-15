@@ -8,6 +8,23 @@
 
 #include "TestUtil.hpp"
 
+namespace {
+
+// On Windows, system() hands the command to cmd.exe /c, which strips the
+// outermost quote pair from the command line when it contains more than one
+// quoted segment (e.g. a quoted exe path followed by a quoted argument) --
+// wrapping the whole command in one more pair of quotes keeps the inner
+// quoting intact. POSIX sh -c has no such rule, so this must not run there.
+int runCommand(const std::string& cmd) {
+#ifdef _WIN32
+    return std::system(("\"" + cmd + "\"").c_str());
+#else
+    return std::system(cmd.c_str());
+#endif
+}
+
+}  // namespace
+
 // Usage: test_e2e <path-to-dummy_data_generator-binary>
 // Runs the real binary end-to-end against a temp config and inspects
 // its exit code and the JSON it wrote.
@@ -34,14 +51,16 @@ int main(int argc, char** argv) {
 
     std::ostringstream cmd;
     cmd << "\"" << binaryPath << "\" \"" << configPath.string() << "\"";
-    int exitCode = std::system(cmd.str().c_str());
+    int exitCode = runCommand(cmd.str());
     CHECK(exitCode == 0, "binary should exit 0 for a valid config");
 
     CHECK(std::filesystem::exists(outputPath), "output file should be created");
 
-    std::ifstream in(outputPath);
     nlohmann::json dataset;
-    in >> dataset;
+    {
+        std::ifstream in(outputPath);
+        in >> dataset;
+    }
     CHECK(dataset.is_array(), "output must be a JSON array");
     CHECK(dataset.size() == 7, "output must contain 'count' records");
     for (const auto& record : dataset) {
@@ -50,9 +69,9 @@ int main(int argc, char** argv) {
     }
 
     // Bad usage (no args) must exit 1, and unknown config path must exit 2.
-    CHECK(std::system(("\"" + binaryPath + "\"").c_str()) != 0, "running with no args must fail");
+    CHECK(runCommand("\"" + binaryPath + "\"") != 0, "running with no args must fail");
     std::string badConfigCmd = "\"" + binaryPath + "\" \"" + (tmpDir / "does_not_exist.json").string() + "\"";
-    CHECK(std::system(badConfigCmd.c_str()) != 0, "running with a missing config must fail");
+    CHECK(runCommand(badConfigCmd) != 0, "running with a missing config must fail");
 
     std::filesystem::remove(configPath);
     std::filesystem::remove(outputPath);
