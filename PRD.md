@@ -63,7 +63,22 @@
 
 ## 7. 향후 고려사항 (Future Considerations)
 
-- enum/선택형, 날짜, 중첩 객체 등 추가 필드 타입 지원
-- 여러 스키마(테이블) 간 참조 관계를 가진 데이터 생성
-- 생성된 데이터의 검증(스키마 유효성 검사) 기능
-- 대량 생성 시 성능 최적화 및 진행률 표시
+- ~~enum/선택형, 날짜, 중첩 객체 등 추가 필드 타입 지원~~ (Phase 2, 6에서 구현 완료)
+- 여러 스키마(테이블) 간 참조 관계를 가진 데이터 생성 (범위 제외 — 6절 참고)
+- ~~생성된 데이터의 검증(스키마 유효성 검사) 기능~~ (Phase 3에서 구현 완료, `ddg::verifyDataset`)
+- 대량 생성 시 성능 최적화 및 진행률 표시 (미착수 — 현재 PoC 규모에서는 우선순위 낮음)
+
+## 8. 구현 현황 (PLAN.md 기준, Phase 1~6 완료 시점)
+
+| 기능 요구사항 | 상태 | 구현 위치 |
+|---|---|---|
+| 4.1 설정 파일 기반 데이터 정의 (`count`/`name`/`type`/범위/`output`/`seed`) | 구현됨 | `src/Config.{hpp,cpp}` (Phase 1) |
+| 4.1 확장 — enum(`values`), date(`minDate`/`maxDate`), object(중첩 `fields`) | 구현됨 | `src/Config.{hpp,cpp}`, `src/DateUtil.{hpp,cpp}` (Phase 2, 6) |
+| 4.2 더미 데이터 생성, seed 기반 재현성 | 구현됨 | `src/Generator.{hpp,cpp}` (Phase 1~2, 6) — `tests/test_generator.cpp`로 재현성/범위 검증 |
+| 4.3 JSON 저장, 출력 디렉토리 자동 생성, 저장 후 재로드 검증 | 구현됨 | `src/main.cpp`, `ddg::verifyDataset` (Phase 3) |
+| 4.4 CLI 단일 실행, 결과 요약 출력, `--help` | 구현됨 | `src/main.cpp` (Phase 1, 4) |
+| 4.5 오류 처리 (파일 없음/필수 항목 누락/미지원 타입 등, 종료 코드 구분) | 구현됨 | `src/Config.cpp`, `src/main.cpp` (Phase 1, 4) — `tests/test_config.cpp`, `tests/test_e2e.cpp`로 검증 |
+| 5. 비기능 요구사항 (DB 비의존, JSON 유지) | 구현됨 | 애초 설계상 DB 연결 코드 없음; JSON은 전 과정의 유일한 저장 형식 |
+| 5. 비기능 요구사항 (대량 생성 성능) | 미검증 | 실제 수만 건 규모 성능 측정은 아직 수행하지 않음 |
+
+**데모 시나리오:** `config/sample_config.json`은 4.1~4.5에서 다루는 모든 타입(int/float/bool/string/enum/date/object)을 한 번에 포함한 예시이며, `cmake --build build && ./build/dummy_data_generator config/sample_config.json` 실행 시 `output/data.json`에 20건이 생성되고 재검증까지 통과하는 것이 기대 동작이다. **주의:** 이 문서를 작성한 개발 환경에는 cmake/C++ 컴파일러가 없어 위 실행 결과를 직접 확인하지 못했다 — 사용자 로컬 환경에서 최초 빌드 시 검증이 필요하다.

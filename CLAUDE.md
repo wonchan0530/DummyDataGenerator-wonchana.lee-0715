@@ -66,4 +66,6 @@ Supported `type` values: `int`, `float`, `bool`, `string` (random alphanumeric o
 ## Not Yet Decided
 
 - Whether to vendor the JSON library instead of fetching it at configure time (for offline builds)
-- Relationships between multiple schemas (out of PRD scope for now — see PRD.md section 6)
+- Performance at large `count` (tens of thousands+ records) has not been measured
+
+Cross-schema relationships are explicitly out of scope — see PRD.md section 6, not a TBD.
