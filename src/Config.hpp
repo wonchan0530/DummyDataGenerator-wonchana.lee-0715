@@ -1,13 +1,27 @@
 #pragma once
 
+#include <array>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace ddg {
 
+// Single source of truth for supported field types, shared by Config
+// (validation) and Generator (value generation).
+inline constexpr std::array<std::string_view, 4> kSupportedFieldTypes = {
+    "int", "float", "bool", "string"};
+
+inline bool isSupportedFieldType(const std::string& type) {
+    for (const auto& t : kSupportedFieldTypes) {
+        if (type == t) return true;
+    }
+    return false;
+}
+
 struct FieldSpec {
     std::string name;
-    std::string type;   // "int" | "float" | "bool" | "string"
+    std::string type;   // one of kSupportedFieldTypes
     double min = 0.0;
     double max = 100.0;
     int length = 10;    // used by "string" fields

@@ -1,11 +1,58 @@
 #include "Config.hpp"
 
 #include <fstream>
+#include <sstream>
 #include <stdexcept>
 
 #include <nlohmann/json.hpp>
 
 namespace ddg {
+
+namespace {
+
+std::string fieldLabel(std::size_t index, const std::string& name) {
+    std::ostringstream oss;
+    oss << "field[" << index << "]";
+    if (!name.empty()) oss << " (" << name << ")";
+    return oss.str();
+}
+
+FieldSpec parseField(const nlohmann::json& f, std::size_t index) {
+    if (!f.is_object()) {
+        throw std::runtime_error("field[" + std::to_string(index) + "] must be an object");
+    }
+
+    FieldSpec spec;
+    if (f.contains("name")) spec.name = f.at("name").get<std::string>();
+    if (f.contains("type")) spec.type = f.at("type").get<std::string>();
+
+    if (spec.name.empty()) {
+        throw std::runtime_error(fieldLabel(index, spec.name) + ": 'name' is required and must not be empty");
+    }
+    if (spec.type.empty()) {
+        throw std::runtime_error(fieldLabel(index, spec.name) + ": 'type' is required and must not be empty");
+    }
+    if (!isSupportedFieldType(spec.type)) {
+        throw std::runtime_error(fieldLabel(index, spec.name) + ": unsupported type '" + spec.type + "'");
+    }
+
+    if (f.contains("min")) spec.min = f.at("min").get<double>();
+    if (f.contains("max")) spec.max = f.at("max").get<double>();
+    if (f.contains("length")) spec.length = f.at("length").get<int>();
+
+    if ((spec.type == "int" || spec.type == "float") && spec.min > spec.max) {
+        throw std::runtime_error(fieldLabel(index, spec.name) + ": min must be <= max, got min=" +
+                                  std::to_string(spec.min) + " max=" + std::to_string(spec.max));
+    }
+    if (spec.type == "string" && spec.length < 0) {
+        throw std::runtime_error(fieldLabel(index, spec.name) + ": length must be >= 0, got " +
+                                  std::to_string(spec.length));
+    }
+
+    return spec;
+}
+
+}  // namespace
 
 Config Config::loadFromFile(const std::string& path) {
     std::ifstream in(path);
@@ -14,7 +61,11 @@ Config Config::loadFromFile(const std::string& path) {
     }
 
     nlohmann::json j;
-    in >> j;
+    try {
+        in >> j;
+    } catch (const nlohmann::json::parse_error& e) {
+        throw std::runtime_error(std::string("invalid JSON in config file: ") + e.what());
+    }
 
     if (!j.contains("output") || !j.contains("count") || !j.contains("fields")) {
         throw std::runtime_error("config must contain 'output', 'count', and 'fields'");
@@ -23,20 +74,24 @@ Config Config::loadFromFile(const std::string& path) {
     Config config;
     config.output = j.at("output").get<std::string>();
     config.count = j.at("count").get<int>();
+    if (config.count < 0) {
+        throw std::runtime_error("'count' must be >= 0, got: " + std::to_string(config.count));
+    }
 
     if (j.contains("seed")) {
         config.seed = j.at("seed").get<unsigned>();
         config.hasSeed = true;
     }
 
-    for (const auto& f : j.at("fields")) {
-        FieldSpec spec;
-        spec.name = f.at("name").get<std::string>();
-        spec.type = f.at("type").get<std::string>();
-        if (f.contains("min")) spec.min = f.at("min").get<double>();
-        if (f.contains("max")) spec.max = f.at("max").get<double>();
-        if (f.contains("length")) spec.length = f.at("length").get<int>();
-        config.fields.push_back(std::move(spec));
+    const auto& fieldsJson = j.at("fields");
+    if (!fieldsJson.is_array()) {
+        throw std::runtime_error("'fields' must be an array");
+    }
+
+    std::size_t index = 0;
+    for (const auto& f : fieldsJson) {
+        config.fields.push_back(parseField(f, index));
+        ++index;
     }
 
     if (config.fields.empty()) {
