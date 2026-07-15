@@ -41,4 +41,10 @@ struct Config {
     static Config loadFromFile(const std::string& path);
 };
 
+// Re-reads a previously written dataset file and checks it against config:
+// the file must be a JSON array with exactly config.count records, and each
+// record must contain every field name declared in config.fields.
+// Throws std::runtime_error on any mismatch.
+void verifyDataset(const std::string& path, const Config& config);
+
 }  // namespace ddg

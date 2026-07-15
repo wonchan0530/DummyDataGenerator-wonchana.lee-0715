@@ -30,8 +30,11 @@ int main(int argc, char** argv) {
             return 1;
         }
         out << dataset.dump(2);
+        out.close();
 
-        std::cout << "generated " << config.count << " records -> " << config.output << "\n";
+        ddg::verifyDataset(config.output, config);
+
+        std::cout << "generated " << config.count << " records -> " << config.output << " (verified)\n";
     } catch (const std::exception& e) {
         std::cerr << "error: " << e.what() << "\n";
         return 1;

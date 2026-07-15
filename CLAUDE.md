@@ -23,7 +23,7 @@ There is no test suite yet (see "Not Yet Decided" below).
 - `src/Config.{hpp,cpp}` — parses a config JSON file into a `ddg::Config` (output path, record `count`, optional `seed`, and a list of `FieldSpec`s). Validates as much as possible at load time (required keys, `count >= 0`, `type` in `kSupportedFieldTypes`, `min <= max`, `length >= 0`, enum `values` non-empty, date range validity) and throws `std::runtime_error` with the offending field index/name on failure.
 - `src/Generator.{hpp,cpp}` — `ddg::DataGenerator` holds an `std::mt19937` RNG and turns a `FieldSpec` into a random JSON value, then assembles full records/datasets. Adding a new field type means adding it to `kSupportedFieldTypes` (`Config.hpp`), validating it in `Config::parseField`, and adding a branch in `DataGenerator::generateField`.
 - `src/DateUtil.{hpp,cpp}` — civil-date <-> day-count conversion (Howard Hinnant's algorithm) used by both `Config` (validating `date` field ranges) and `Generator` (sampling a date within range), so date logic isn't duplicated.
-- `src/main.cpp` — CLI entry point: loads the config, seeds the generator (explicit `seed` from config, or `std::random_device` if absent), generates the dataset, creates the output directory if needed, and writes the JSON file.
+- `src/main.cpp` — CLI entry point: loads the config, seeds the generator (explicit `seed` from config, or `std::random_device` if absent), generates the dataset, creates the output directory if needed, writes the JSON file, then re-reads it via `ddg::verifyDataset` (record count and per-record field presence) before reporting success.
 
 ### Config schema
 

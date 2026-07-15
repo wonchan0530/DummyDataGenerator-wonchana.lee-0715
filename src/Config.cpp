@@ -125,4 +125,37 @@ Config Config::loadFromFile(const std::string& path) {
     return config;
 }
 
+void verifyDataset(const std::string& path, const Config& config) {
+    std::ifstream in(path);
+    if (!in.is_open()) {
+        throw std::runtime_error("failed to reopen generated dataset for verification: " + path);
+    }
+
+    nlohmann::json dataset;
+    try {
+        in >> dataset;
+    } catch (const nlohmann::json::parse_error& e) {
+        throw std::runtime_error(std::string("generated dataset is not valid JSON: ") + e.what());
+    }
+
+    if (!dataset.is_array()) {
+        throw std::runtime_error("generated dataset must be a JSON array");
+    }
+    if (static_cast<int>(dataset.size()) != config.count) {
+        throw std::runtime_error("generated dataset record count mismatch: expected " +
+                                  std::to_string(config.count) + ", got " + std::to_string(dataset.size()));
+    }
+
+    std::size_t recordIndex = 0;
+    for (const auto& record : dataset) {
+        for (const auto& spec : config.fields) {
+            if (!record.contains(spec.name)) {
+                throw std::runtime_error("record[" + std::to_string(recordIndex) +
+                                          "] is missing expected field '" + spec.name + "'");
+            }
+        }
+        ++recordIndex;
+    }
+}
+
 }  // namespace ddg
