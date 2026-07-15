@@ -52,14 +52,18 @@ ctest --test-dir build -R config      # run a single test group by name
     { "name": "score", "type": "float", "min": 0.0, "max": 100.0 },
     { "name": "active", "type": "bool" },
     { "name": "role", "type": "enum", "values": ["admin", "user", "guest"] },
-    { "name": "signupDate", "type": "date", "minDate": "2023-01-01", "maxDate": "2026-07-15" }
+    { "name": "signupDate", "type": "date", "minDate": "2023-01-01", "maxDate": "2026-07-15" },
+    { "name": "address", "type": "object", "fields": [
+      { "name": "street", "type": "string", "length": 12 },
+      { "name": "city", "type": "enum", "values": ["Seoul", "Busan", "Incheon"] }
+    ] }
   ]
 }
 ```
 
-Supported `type` values: `int`, `float`, `bool`, `string` (random alphanumeric of `length`), `enum` (random pick from `values`), `date` (random ISO date between `minDate`/`maxDate`, inclusive). `seed` is optional; omit it for a nondeterministic run.
+Supported `type` values: `int`, `float`, `bool`, `string` (random alphanumeric of `length`), `enum` (random pick from `values`), `date` (random ISO date between `minDate`/`maxDate`, inclusive), `object` (nested record generated recursively from its own `fields` array). `seed` is optional; omit it for a nondeterministic run.
 
 ## Not Yet Decided
 
 - Whether to vendor the JSON library instead of fetching it at configure time (for offline builds)
-- Nested object fields, and relationships between multiple schemas, as real use cases emerge
+- Relationships between multiple schemas (out of PRD scope for now — see PRD.md section 6)

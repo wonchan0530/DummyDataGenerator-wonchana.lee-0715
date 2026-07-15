@@ -32,13 +32,17 @@ int main() {
                 { "name": "score", "type": "float", "min": 0, "max": 1 },
                 { "name": "active", "type": "bool" },
                 { "name": "role", "type": "enum", "values": ["a", "b"] },
-                { "name": "d", "type": "date", "minDate": "2020-01-01", "maxDate": "2020-01-31" }
+                { "name": "d", "type": "date", "minDate": "2020-01-01", "maxDate": "2020-01-31" },
+                { "name": "addr", "type": "object", "fields": [
+                    { "name": "street", "type": "string", "length": 3 }
+                ] }
             ]
         })");
         ddg::Config config = ddg::Config::loadFromFile(path);
         CHECK(config.count == 5, "count should be parsed as 5");
-        CHECK(config.fields.size() == 6, "all 6 fields should be parsed");
+        CHECK(config.fields.size() == 7, "all 7 fields should be parsed");
         CHECK(config.hasSeed && config.seed == 1, "seed should be parsed");
+        CHECK(config.fields.back().fields.size() == 1, "nested object fields should be parsed recursively");
     }
 
     // count must be >= 0.
@@ -82,6 +86,26 @@ int main() {
         "output": "out.json", "count": 1,
         "fields": [ { "name": "d", "type": "date", "minDate": "2020-02-01", "maxDate": "2020-01-01" } ]
     })")), "minDate > maxDate should throw");
+
+    // object with missing 'fields' must be rejected.
+    CHECK_THROWS(ddg::Config::loadFromFile(writeTempConfig(R"({
+        "output": "out.json", "count": 1,
+        "fields": [ { "name": "addr", "type": "object" } ]
+    })")), "object without 'fields' should throw");
+
+    // object with empty 'fields' must be rejected.
+    CHECK_THROWS(ddg::Config::loadFromFile(writeTempConfig(R"({
+        "output": "out.json", "count": 1,
+        "fields": [ { "name": "addr", "type": "object", "fields": [] } ]
+    })")), "object with empty 'fields' should throw");
+
+    // invalid field nested inside an object must be rejected with a nested label.
+    CHECK_THROWS(ddg::Config::loadFromFile(writeTempConfig(R"({
+        "output": "out.json", "count": 1,
+        "fields": [ { "name": "addr", "type": "object", "fields": [
+            { "name": "bad", "type": "not_a_type" }
+        ] } ]
+    })")), "invalid nested field should throw");
 
     // missing required top-level keys must be rejected.
     CHECK_THROWS(ddg::Config::loadFromFile(writeTempConfig(R"({

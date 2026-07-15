@@ -12,16 +12,19 @@ namespace ddg {
 
 namespace {
 
-std::string fieldLabel(std::size_t index, const std::string& name) {
+std::string fieldLabel(const std::string& parentLabel, std::size_t index, const std::string& name) {
     std::ostringstream oss;
+    if (!parentLabel.empty()) oss << parentLabel << ".";
     oss << "field[" << index << "]";
     if (!name.empty()) oss << " (" << name << ")";
     return oss.str();
 }
 
-FieldSpec parseField(const nlohmann::json& f, std::size_t index) {
+std::vector<FieldSpec> parseFieldArray(const nlohmann::json& fieldsJson, const std::string& parentLabel);
+
+FieldSpec parseField(const nlohmann::json& f, std::size_t index, const std::string& parentLabel) {
     if (!f.is_object()) {
-        throw std::runtime_error("field[" + std::to_string(index) + "] must be an object");
+        throw std::runtime_error(fieldLabel(parentLabel, index, "") + " must be an object");
     }
 
     FieldSpec spec;
@@ -29,13 +32,13 @@ FieldSpec parseField(const nlohmann::json& f, std::size_t index) {
     if (f.contains("type")) spec.type = f.at("type").get<std::string>();
 
     if (spec.name.empty()) {
-        throw std::runtime_error(fieldLabel(index, spec.name) + ": 'name' is required and must not be empty");
+        throw std::runtime_error(fieldLabel(parentLabel, index, spec.name) + ": 'name' is required and must not be empty");
     }
     if (spec.type.empty()) {
-        throw std::runtime_error(fieldLabel(index, spec.name) + ": 'type' is required and must not be empty");
+        throw std::runtime_error(fieldLabel(parentLabel, index, spec.name) + ": 'type' is required and must not be empty");
     }
     if (!isSupportedFieldType(spec.type)) {
-        throw std::runtime_error(fieldLabel(index, spec.name) + ": unsupported type '" + spec.type + "'");
+        throw std::runtime_error(fieldLabel(parentLabel, index, spec.name) + ": unsupported type '" + spec.type + "'");
     }
 
     if (f.contains("min")) spec.min = f.at("min").get<double>();
@@ -45,35 +48,56 @@ FieldSpec parseField(const nlohmann::json& f, std::size_t index) {
     if (f.contains("minDate")) spec.minDate = f.at("minDate").get<std::string>();
     if (f.contains("maxDate")) spec.maxDate = f.at("maxDate").get<std::string>();
 
+    const std::string label = fieldLabel(parentLabel, index, spec.name);
+
     if ((spec.type == "int" || spec.type == "float") && spec.min > spec.max) {
-        throw std::runtime_error(fieldLabel(index, spec.name) + ": min must be <= max, got min=" +
+        throw std::runtime_error(label + ": min must be <= max, got min=" +
                                   std::to_string(spec.min) + " max=" + std::to_string(spec.max));
     }
     if (spec.type == "string" && spec.length < 0) {
-        throw std::runtime_error(fieldLabel(index, spec.name) + ": length must be >= 0, got " +
-                                  std::to_string(spec.length));
+        throw std::runtime_error(label + ": length must be >= 0, got " + std::to_string(spec.length));
     }
     if (spec.type == "enum" && spec.values.empty()) {
-        throw std::runtime_error(fieldLabel(index, spec.name) + ": 'values' must be a non-empty array for enum type");
+        throw std::runtime_error(label + ": 'values' must be a non-empty array for enum type");
     }
     if (spec.type == "date") {
         if (spec.minDate.empty() || spec.maxDate.empty()) {
-            throw std::runtime_error(fieldLabel(index, spec.name) + ": 'minDate' and 'maxDate' are required for date type");
+            throw std::runtime_error(label + ": 'minDate' and 'maxDate' are required for date type");
         }
         int64_t minDays = 0, maxDays = 0;
         try {
             minDays = parseIsoDate(spec.minDate);
             maxDays = parseIsoDate(spec.maxDate);
         } catch (const std::invalid_argument& e) {
-            throw std::runtime_error(fieldLabel(index, spec.name) + ": " + e.what());
+            throw std::runtime_error(label + ": " + e.what());
         }
         if (minDays > maxDays) {
-            throw std::runtime_error(fieldLabel(index, spec.name) + ": minDate must be <= maxDate, got minDate=" +
+            throw std::runtime_error(label + ": minDate must be <= maxDate, got minDate=" +
                                       spec.minDate + " maxDate=" + spec.maxDate);
         }
     }
+    if (spec.type == "object") {
+        if (!f.contains("fields") || !f.at("fields").is_array() || f.at("fields").empty()) {
+            throw std::runtime_error(label + ": 'fields' must be a non-empty array for object type");
+        }
+        spec.fields = parseFieldArray(f.at("fields"), label);
+    }
 
     return spec;
+}
+
+std::vector<FieldSpec> parseFieldArray(const nlohmann::json& fieldsJson, const std::string& parentLabel) {
+    if (!fieldsJson.is_array()) {
+        throw std::runtime_error((parentLabel.empty() ? "'fields'" : parentLabel + ".fields") + " must be an array");
+    }
+
+    std::vector<FieldSpec> result;
+    std::size_t index = 0;
+    for (const auto& f : fieldsJson) {
+        result.push_back(parseField(f, index, parentLabel));
+        ++index;
+    }
+    return result;
 }
 
 }  // namespace
@@ -107,16 +131,7 @@ Config Config::loadFromFile(const std::string& path) {
         config.hasSeed = true;
     }
 
-    const auto& fieldsJson = j.at("fields");
-    if (!fieldsJson.is_array()) {
-        throw std::runtime_error("'fields' must be an array");
-    }
-
-    std::size_t index = 0;
-    for (const auto& f : fieldsJson) {
-        config.fields.push_back(parseField(f, index));
-        ++index;
-    }
+    config.fields = parseFieldArray(j.at("fields"), "");
 
     if (config.fields.empty()) {
         throw std::runtime_error("config 'fields' must not be empty");

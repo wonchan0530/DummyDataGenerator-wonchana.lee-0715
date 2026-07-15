@@ -8,6 +8,10 @@
     { "name": "score", "type": "float", "min": 0.0, "max": 100.0 },
     { "name": "active", "type": "bool" },
     { "name": "role", "type": "enum", "values": ["admin", "user", "guest"] },
-    { "name": "signupDate", "type": "date", "minDate": "2023-01-01", "maxDate": "2026-07-15" }
+    { "name": "signupDate", "type": "date", "minDate": "2023-01-01", "maxDate": "2026-07-15" },
+    { "name": "address", "type": "object", "fields": [
+      { "name": "street", "type": "string", "length": 12 },
+      { "name": "city", "type": "enum", "values": ["Seoul", "Busan", "Incheon"] }
+    ] }
   ]
 }

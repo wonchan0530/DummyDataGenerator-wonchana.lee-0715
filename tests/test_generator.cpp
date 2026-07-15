@@ -45,6 +45,17 @@ ddg::Config makeConfig(int count, unsigned seed) {
     dateField.maxDate = "2020-01-31";
     config.fields.push_back(dateField);
 
+    ddg::FieldSpec nestedString;
+    nestedString.name = "street";
+    nestedString.type = "string";
+    nestedString.length = 4;
+
+    ddg::FieldSpec objectField;
+    objectField.name = "addr";
+    objectField.type = "object";
+    objectField.fields = {nestedString};
+    config.fields.push_back(objectField);
+
     return config;
 }
 
@@ -80,6 +91,10 @@ int main() {
         std::string d = record.at("d").get<std::string>();
         int64_t days = ddg::parseIsoDate(d);
         CHECK(days >= minDays && days <= maxDays, "date field must be within [minDate, maxDate]");
+
+        CHECK(record.at("addr").is_object(), "object field must generate a nested JSON object");
+        std::string street = record.at("addr").at("street").get<std::string>();
+        CHECK(street.size() == 4, "nested field must respect its own generation rules");
     }
 
     std::cout << "test_generator: all checks passed\n";

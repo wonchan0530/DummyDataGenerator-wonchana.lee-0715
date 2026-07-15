@@ -50,6 +50,9 @@ nlohmann::json DataGenerator::generateField(const FieldSpec& spec) {
         std::uniform_int_distribution<int64_t> dist(minDays, maxDays);
         return formatIsoDate(dist(rng_));
     }
+    if (spec.type == "object") {
+        return generateRecord(spec.fields);
+    }
     throw std::runtime_error("unknown field type: " + spec.type);
 }
 
