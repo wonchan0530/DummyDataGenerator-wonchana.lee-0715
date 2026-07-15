@@ -18,7 +18,19 @@ cmake --build build
 
 Run `./build/dummy_data_generator --help` (or `-h`) for usage. Exit codes: `0` success, `1` bad CLI usage (wrong arg count/unknown flag), `2` config load/validation or generation/write/verify failure.
 
-There is no test suite yet (see "Not Yet Decided" below).
+## Test
+
+Tests use CTest with hand-rolled assert macros (`tests/TestUtil.hpp`) — no external test framework, so no extra `FetchContent` dependency beyond `nlohmann_json`.
+
+```
+cmake --build build
+ctest --test-dir build
+ctest --test-dir build -R config      # run a single test group by name
+```
+
+- `tests/test_config.cpp` — `Config::loadFromFile` valid-parse and each validation-failure case.
+- `tests/test_generator.cpp` — seeded reproducibility and per-type value-range checks.
+- `tests/test_e2e.cpp` — runs the built `dummy_data_generator` binary end-to-end (via `$<TARGET_FILE:dummy_data_generator>`) against a temp config and checks exit codes and output JSON.
 
 ## Architecture
 
@@ -49,6 +61,5 @@ Supported `type` values: `int`, `float`, `bool`, `string` (random alphanumeric o
 
 ## Not Yet Decided
 
-- Testing framework and how to run a single test
 - Whether to vendor the JSON library instead of fetching it at configure time (for offline builds)
 - Nested object fields, and relationships between multiple schemas, as real use cases emerge
