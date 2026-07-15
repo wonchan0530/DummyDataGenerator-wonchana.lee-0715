@@ -2,13 +2,31 @@
 #include <fstream>
 #include <iostream>
 #include <random>
+#include <string>
 
 #include "Config.hpp"
 #include "Generator.hpp"
 
+namespace {
+
+void printUsage(std::ostream& os) {
+    os << "usage: dummy_data_generator <config.json>\n"
+       << "       dummy_data_generator --help\n"
+       << "\n"
+       << "See config/sample_config.json for an example config.\n"
+       << "\n"
+       << "exit codes: 0 = success, 1 = bad CLI usage, 2 = config/generation error\n";
+}
+
+}  // namespace
+
 int main(int argc, char** argv) {
+    if (argc == 2 && (std::string(argv[1]) == "-h" || std::string(argv[1]) == "--help")) {
+        printUsage(std::cout);
+        return 0;
+    }
     if (argc != 2) {
-        std::cerr << "usage: dummy_data_generator <config.json>\n";
+        printUsage(std::cerr);
         return 1;
     }
 
@@ -27,7 +45,7 @@ int main(int argc, char** argv) {
         std::ofstream out(outputPath);
         if (!out.is_open()) {
             std::cerr << "failed to open output file: " << config.output << "\n";
-            return 1;
+            return 2;
         }
         out << dataset.dump(2);
         out.close();
@@ -37,7 +55,7 @@ int main(int argc, char** argv) {
         std::cout << "generated " << config.count << " records -> " << config.output << " (verified)\n";
     } catch (const std::exception& e) {
         std::cerr << "error: " << e.what() << "\n";
-        return 1;
+        return 2;
     }
 
     return 0;

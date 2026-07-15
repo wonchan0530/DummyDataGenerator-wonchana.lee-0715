@@ -16,6 +16,8 @@ cmake --build build
 
 `nlohmann_json` is fetched automatically via CMake `FetchContent` (requires network access on first configure). Generated output is written wherever the config's `output` field points (default sample writes to `output/data.json`, which is gitignored).
 
+Run `./build/dummy_data_generator --help` (or `-h`) for usage. Exit codes: `0` success, `1` bad CLI usage (wrong arg count/unknown flag), `2` config load/validation or generation/write/verify failure.
+
 There is no test suite yet (see "Not Yet Decided" below).
 
 ## Architecture
