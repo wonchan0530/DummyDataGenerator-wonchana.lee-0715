@@ -1,0 +1,60 @@
+#include "Generator.hpp"
+
+#include <stdexcept>
+
+namespace ddg {
+
+DataGenerator::DataGenerator(unsigned seed) : rng_(seed) {}
+
+std::string DataGenerator::randomString(int length) {
+    static const char alnum[] =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        "abcdefghijklmnopqrstuvwxyz"
+        "0123456789";
+    std::uniform_int_distribution<std::size_t> dist(0, sizeof(alnum) - 2);
+
+    std::string result;
+    result.reserve(length);
+    for (int i = 0; i < length; ++i) {
+        result += alnum[dist(rng_)];
+    }
+    return result;
+}
+
+nlohmann::json DataGenerator::generateField(const FieldSpec& spec) {
+    if (spec.type == "int") {
+        std::uniform_int_distribution<long long> dist(
+            static_cast<long long>(spec.min), static_cast<long long>(spec.max));
+        return dist(rng_);
+    }
+    if (spec.type == "float") {
+        std::uniform_real_distribution<double> dist(spec.min, spec.max);
+        return dist(rng_);
+    }
+    if (spec.type == "bool") {
+        std::bernoulli_distribution dist(0.5);
+        return dist(rng_);
+    }
+    if (spec.type == "string") {
+        return randomString(spec.length);
+    }
+    throw std::runtime_error("unknown field type: " + spec.type);
+}
+
+nlohmann::json DataGenerator::generateRecord(const std::vector<FieldSpec>& fields) {
+    nlohmann::json record = nlohmann::json::object();
+    for (const auto& spec : fields) {
+        record[spec.name] = generateField(spec);
+    }
+    return record;
+}
+
+nlohmann::json DataGenerator::generateDataset(const Config& config) {
+    nlohmann::json dataset = nlohmann::json::array();
+    for (int i = 0; i < config.count; ++i) {
+        dataset.push_back(generateRecord(config.fields));
+    }
+    return dataset;
+}
+
+}  // namespace ddg

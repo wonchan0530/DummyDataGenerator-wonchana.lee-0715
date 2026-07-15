@@ -1,0 +1,11 @@
+{
+  "output": "output/data.json",
+  "count": 20,
+  "seed": 42,
+  "fields": [
+    { "name": "id", "type": "int", "min": 1, "max": 100000 },
+    { "name": "username", "type": "string", "length": 8 },
+    { "name": "score", "type": "float", "min": 0.0, "max": 100.0 },
+    { "name": "active", "type": "bool" }
+  ]
+}
